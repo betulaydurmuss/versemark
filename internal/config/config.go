@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"net/url"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -114,6 +115,9 @@ func (c *Config) check() error {
 	if c.Changelog == "" || filepath.Base(c.Changelog) != c.Changelog {
 		return errors.New("changelog: write the name of a file, without a folder")
 	}
+	if c.Repository != "" && WebAddress(c.Repository) == "" {
+		return fmt.Errorf("repository: %q is not an address links can go to", c.Repository)
+	}
 	seen := map[string]bool{}
 	for _, t := range c.Types {
 		if !typeName.MatchString(t.Name) || seen[t.Name] {
@@ -151,4 +155,32 @@ func (c *Config) Version(tag string) (semver.Version, bool) {
 func (c *Config) Write() ([]byte, error) {
 	b, err := json.MarshalIndent(c, "", "  ")
 	return append(b, '\n'), err
+}
+
+var short = regexp.MustCompile(`^(?:[A-Za-z0-9_.-]+@)?([A-Za-z0-9.-]+\.[A-Za-z]+):([^/].*)$`)
+
+// WebAddress turns the address of a remote into one for a browser. Names
+// and passwords in it are dropped; anything but a server on the net gives
+// an empty text.
+func WebAddress(remote string) string {
+	if m := short.FindStringSubmatch(remote); m != nil {
+		remote = "https://" + m[1] + "/" + m[2]
+	}
+	u, err := url.Parse(remote)
+	if err != nil || u.Hostname() == "" {
+		return ""
+	}
+	host := u.Host
+	switch u.Scheme {
+	case "http", "https":
+	case "ssh", "git":
+		host = u.Hostname() // the port is not that of the pages
+	default:
+		return ""
+	}
+	path := strings.TrimSuffix(strings.TrimSuffix(u.EscapedPath(), "/"), ".git")
+	if path == "" {
+		return ""
+	}
+	return "https://" + host + path
 }

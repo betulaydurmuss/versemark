@@ -22,7 +22,7 @@ func TestParse(t *testing.T) {
 	}
 	for in, want := range map[string]string{
 		"{\n\"prefix\": }": "line 2", `{"prefx": "v"}`: "unknown field", `{} x`: "follows", `{"first": "one"}`: "first:", `{"zeroMajor": "none"}`: "zeroMajor",
-		`{"zeroMajor": "big"}`: "big", `{"maxHeader": 3}`: "maxHeader", `{"changelog": "../x"}`: "changelog",
+		`{"zeroMajor": "big"}`: "big", `{"maxHeader": 3}`: "maxHeader", `{"changelog": "../x"}`: "changelog", `{"repository": "/srv/x"}`: "repository",
 		`{"types": [{"name": "Feat"}]}`: "small letters", `{"types": [{"name": "a"}, {"name": "a"}]}`: "twice", `{"types": [{"name": "a", "section": "b\nc"}]}`: "over lines",
 	} {
 		if _, err := Parse([]byte(in)); err == nil || !strings.Contains(err.Error(), want) {
@@ -51,5 +51,17 @@ func TestLoad(t *testing.T) {
 	}
 	if _, err := Load(dir); err == nil || !strings.Contains(err.Error(), File) {
 		t.Error(err)
+	}
+}
+
+func TestWebAddress(t *testing.T) {
+	for in, want := range map[string]string{
+		"git@example.com:shop/tea.git": "https://example.com/shop/tea", "https://sam:hush@example.com/shop/tea.git": "https://example.com/shop/tea",
+		"ssh://git@example.com:2222/shop/tea": "https://example.com/shop/tea", "http://example.com:8080/a/": "https://example.com:8080/a",
+		"/srv/tea.git": "", "file:///srv/tea": "", `C:\work\tea`: "", "": "", "https://example.com": "", "javascript:alert(1)": "",
+	} {
+		if got := WebAddress(in); got != want {
+			t.Errorf("%s: %q, want %q", in, got, want)
+		}
 	}
 }
