@@ -4,11 +4,15 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"os"
 	"slices"
 	"time"
 
 	"github.com/betulaydurmuss/versemark/internal/changelog"
+	"github.com/betulaydurmuss/versemark/internal/config"
 	"github.com/betulaydurmuss/versemark/internal/history"
+	"github.com/betulaydurmuss/versemark/internal/lint"
+	"github.com/betulaydurmuss/versemark/internal/message"
 	"github.com/betulaydurmuss/versemark/internal/project"
 	"github.com/betulaydurmuss/versemark/internal/report"
 	"github.com/betulaydurmuss/versemark/internal/semver"
@@ -18,6 +22,8 @@ func init() {
 	register(command{"next", "tell the version that comes next, and why", nextCmd})
 	register(command{"notes", "write the notes of a release", notesCmd})
 	register(command{"releases", "list releases and check their numbers", releasesCmd})
+	register(command{"check", "check commit messages", checkCmd})
+	register(command{"rules", "list the rules for messages", rulesCmd})
 }
 
 // source are the flags of commands that read a repository.
@@ -143,4 +149,80 @@ func releasesCmd(args []string, stdout, stderr io.Writer) error {
 		return errFailed
 	}
 	return nil
+}
+
+func checkCmd(args []string, stdout, stderr io.Writer) error {
+	fs := newSource("check", stderr)
+	format := formatFlag(fs.flags)
+	all := fs.Bool("all", false, "check the commits of all releases, not only new ones")
+	file := fs.String("message", "", "check the message in this file, - for standard input")
+	strict := fs.Bool("strict", false, "exit 1 for warnings, too")
+	if err := fs.read(args); err != nil {
+		return err
+	}
+	var cs []report.Checked
+	if *file != "" {
+		c, err := checkFile(fs.dir(), *file)
+		if err != nil {
+			return err
+		}
+		cs = append(cs, c)
+	} else {
+		p, err := source{newFlags("check", stderr, ""), fs.limit}.open(fs.args)
+		if err != nil {
+			return err
+		}
+		cs = checkHistory(p, *all)
+	}
+	if err := report.Checks(stdout, *format, cs); err != nil {
+		return err
+	}
+	for _, c := range cs {
+		if c.Result.Bad() || *strict && slices.ContainsFunc(c.Result.Problems, func(p lint.Problem) bool { return p.Level == lint.Warn }) {
+			return errFailed
+		}
+	}
+	return nil
+}
+
+func checkHistory(p *project.Snapshot, all bool) []report.Checked {
+	changes := p.History.Unreleased
+	if all {
+		for _, r := range p.History.Releases {
+			changes = slices.Concat(changes, r.Changes)
+		}
+	}
+	out := make([]report.Checked, 0, len(changes))
+	for _, c := range changes {
+		out = append(out, report.Checked{Name: c.Hash.Short(), Header: c.Message.Header, Result: p.Check(c)})
+	}
+	return out
+}
+
+const maxMessage = 1 << 20
+
+func checkFile(dir, name string) (report.Checked, error) {
+	conf, err := config.Load(dir)
+	if err != nil {
+		return report.Checked{}, err
+	}
+	in := os.Stdin
+	if name != "-" {
+		if in, err = os.Open(name); err != nil { //nolint:gosec // the file the user named
+			return report.Checked{}, err
+		}
+		defer in.Close()
+	}
+	b, err := io.ReadAll(io.LimitReader(in, maxMessage))
+	r := lint.Check(conf, message.Clean(string(b)))
+	return report.Checked{Name: name, Header: r.Message.Header, Result: r}, err
+}
+
+func rulesCmd(args []string, stdout, stderr io.Writer) error {
+	fs := newFlags("rules", stderr, "")
+	format := formatFlag(fs)
+	if err := fs.read(args); err != nil {
+		return err
+	}
+	return report.Rules(stdout, *format)
 }
