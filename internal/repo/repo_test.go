@@ -200,3 +200,25 @@ func TestOpenRefuses(t *testing.T) {
 		t.Error("made a repository over another")
 	}
 }
+
+func TestPatch(t *testing.T) {
+	base := []byte("hello world")
+	ok := append([]byte{11, 9, 0x90, 5, 4}, " tea"...)
+	if got, err := patch(base, ok); err != nil || string(got) != "hello tea" {
+		t.Errorf("%q %v", got, err)
+	}
+	for _, d := range []string{"", "\x0a\x01", "\x0b\x05\x90\x05\x00", "\x0b\x05\x91\x0a\x05", "\x0b\x05\x05ab", "\x0b\x05\x90", "\x0b\x09\x90\x05", "\x0b\xff\xff\xff\xff\x0f"} {
+		if got, err := patch(base, []byte(d)); err == nil {
+			t.Errorf("%q gave %q", d, got)
+		}
+	}
+}
+
+func FuzzPatch(f *testing.F) {
+	f.Add([]byte("hello world"), []byte("\x0b\x05\x90\x05"))
+	f.Fuzz(func(t *testing.T, base, d []byte) {
+		if out, err := patch(base, d); err == nil && len(out) > maxObject {
+			t.Error("too large")
+		}
+	})
+}
