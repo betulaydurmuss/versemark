@@ -10,6 +10,7 @@ import (
 
 	"github.com/betulaydurmuss/versemark/internal/config"
 	"github.com/betulaydurmuss/versemark/internal/history"
+	"github.com/betulaydurmuss/versemark/internal/semver"
 )
 
 // Links makes the addresses of commits, issues and comparisons. The zero
@@ -158,3 +159,17 @@ func prose(l Links, s string) string {
 	plain(s[at:])
 	return b.String()
 }
+
+const top = `# Changelog
+
+All changes users would notice, newest first. Versions follow
+[Semantic Versioning](https://semver.org).
+`
+
+// Write returns the changelog of releases, newest first.
+func Write(conf *config.Config, l Links, rels []*history.Release) string {
+	out, _ := Merge("", conf, l, rels)
+	return out
+}
+
+func newer(a, b semver.Version) bool { return semver.Compare(a, b) > 0 }

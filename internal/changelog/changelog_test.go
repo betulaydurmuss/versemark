@@ -50,3 +50,28 @@ func TestNotes(t *testing.T) {
 		t.Error(s)
 	}
 }
+
+func TestMergeKeepsWhatIsThere(t *testing.T) {
+	old := "# History\n\nOur words.\n\n## [Unreleased]\n\n- a note by hand\n\n## [1.1.0] - 2026-01-02\n\n- by hand\n\n```\n## 9.9.9\n```\n\n## v1.0.0\n\n- start\n\n[Unreleased]: https://example.com/x\n"
+	rels := []*history.Release{release("1.2.0", "v1.1.0", "feat: new"), release("1.1.0", "", "feat: other"), release("1.0.1", "", "fix: small"), release("1.0.0", "")}
+	got, added := Merge(old, config.Default(), Links{}, rels)
+	want := "# History\n\nOur words.\n\n## [Unreleased]\n\n## 1.2.0 - 2026-04-02\n\n- a note by hand\n\n### Added\n\n- new (0100000)\n\n## [1.1.0] - 2026-01-02\n\n- by hand\n\n```\n## 9.9.9\n```\n\n" +
+		"## 1.0.1 - 2026-04-02\n\n### Fixed\n\n- small (0100000)\n\n## v1.0.0\n\n- start\n\n[Unreleased]: https://example.com/x\n"
+	if got != want || strings.Join(added, " ") != "v1.0.1 v1.2.0" {
+		t.Errorf("%v\n%s", added, got)
+	}
+	if again, added := Merge(got, config.Default(), Links{}, rels); again != got || len(added) != 0 {
+		t.Errorf("a second time: %v\n%s", added, again)
+	}
+	dos, _ := Merge(strings.ReplaceAll(old, "\n", "\r\n"), config.Default(), Links{}, rels)
+	if dos != strings.ReplaceAll(want, "\n", "\r\n") {
+		t.Error("line ends were changed")
+	}
+}
+
+func TestWrite(t *testing.T) {
+	got := Write(config.Default(), Links{}, []*history.Release{release("1.0.0", "v0.9.0", "feat: b"), release("0.9.0", "", "feat: a")})
+	if !strings.HasPrefix(got, "# Changelog\n") || strings.Index(got, "## 1.0.0") > strings.Index(got, "## 0.9.0") {
+		t.Error(got)
+	}
+}
