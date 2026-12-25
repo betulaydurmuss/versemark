@@ -1,7 +1,9 @@
 package repo
 
 import (
+	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -79,4 +81,90 @@ func TestLooseObjects(t *testing.T) {
 	}
 	check(t, sub, c)                        // from a folder inside
 	check(t, filepath.Join(dir, ".git"), c) // and as a bare one
+}
+
+func git(t *testing.T, dir string, args ...string) string {
+	t.Helper()
+	cmd := exec.Command("git", append([]string{"-C", dir}, args...)...)
+	cmd.Env = append(os.Environ(), "GIT_CONFIG_NOSYSTEM=1", "GIT_CONFIG_GLOBAL="+os.DevNull)
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("git %v: %v\n%s", args, err, out)
+	}
+	return string(out)
+}
+
+func needGit(t *testing.T) {
+	t.Helper()
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git here")
+	}
+}
+
+// git packs the same repository, with deltas and packed refs.
+func TestPacks(t *testing.T) {
+	needGit(t)
+	dir, c := sample(t)
+	git(t, dir, "fsck", "--strict")
+	b := &Builder{dir: filepath.Join(dir, ".git")}
+	long := strings.Repeat("A line that all of these messages share, so that deltas pay off.\n", 30)
+	top := c[4]
+	for i := range 40 {
+		top = b.Commit("Ada Example", start.Add(time.Duration(10+i)*time.Hour), fmt.Sprintf("fix: %d\n\n%s%d", i, long, i), top)
+	}
+	if err := b.Finish(top); err != nil {
+		t.Fatal(err)
+	}
+	git(t, dir, "gc", "-q", "--prune=now")
+	if v := git(t, dir, "verify-pack", "-v", filepath.Join(dir, ".git", "objects", "pack", packName(t, dir))); !strings.Contains(v, "chain length") {
+		t.Fatal("no deltas to test with")
+	}
+	r, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	head, _, _ := r.Head()
+	log, err := r.Log(head, 100)
+	if err != nil || len(log) != 45 {
+		t.Fatalf("%d commits: %v", len(log), err)
+	}
+	for i, x := range log[:40] {
+		if want := fmt.Sprintf("fix: %d\n\n%s%d", 39-i, long, 39-i); x.Message != want {
+			t.Fatalf("commit %d: %.40q", i, x.Message)
+		}
+	}
+	if _, err := r.Log(head, 10); err == nil {
+		t.Error("no limit")
+	}
+	r.Close()
+
+	// A clone that borrows its objects, a worktree and a shallow clone.
+	other := filepath.Join(t.TempDir(), "other")
+	git(t, dir, "clone", "-q", "--shared", dir, other)
+	git(t, dir, "clone", "-q", "--depth", "3", "file://"+filepath.ToSlash(dir), other+"-shallow")
+	git(t, dir, "worktree", "add", "-q", "--detach", other+"-tree", "v1.0.0")
+	for name, want := range map[string]int{other: 45, other + "-shallow": 3, other + "-tree": 1} {
+		r, err := Open(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		head, _, err := r.Head()
+		if err != nil {
+			t.Fatal(err)
+		}
+		log, err := r.Log(head, 100)
+		if err != nil || len(log) != want || r.Shallow() != (want == 3) {
+			t.Errorf("%s: %d commits, %v", name, len(log), err)
+		}
+		r.Close()
+	}
+}
+
+func packName(t *testing.T, dir string) string {
+	t.Helper()
+	names, _ := filepath.Glob(filepath.Join(dir, ".git", "objects", "pack", "*.idx"))
+	if len(names) != 1 {
+		t.Fatal(names)
+	}
+	return filepath.Base(names[0])
 }
