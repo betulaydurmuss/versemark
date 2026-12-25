@@ -33,3 +33,10 @@ func TestParse(t *testing.T) {
 		}
 	}
 }
+
+func TestClean(t *testing.T) {
+	in := "\nfix: a\n\nbody\n# Please enter the message\n#\n# ------------------------ >8 ------------------------\ndiff --git"
+	if got := Clean(in); got != "fix: a\n\nbody" {
+		t.Errorf("%q", got)
+	}
+}

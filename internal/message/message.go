@@ -41,6 +41,21 @@ var (
 	reverted  = regexp.MustCompile(`This reverts commit ([0-9a-f]{7,40})`)
 )
 
+// Clean drops comment lines and what follows the scissors line, as git does
+// with a message written in an editor.
+func Clean(s string) string {
+	var out []string
+	for _, l := range strings.Split(strings.ReplaceAll(s, "\r\n", "\n"), "\n") {
+		if strings.HasPrefix(l, "# ") && strings.Contains(l, "- >8 -") {
+			break
+		}
+		if !strings.HasPrefix(l, "#") {
+			out = append(out, l)
+		}
+	}
+	return strings.Trim(strings.Join(out, "\n"), "\n")
+}
+
 // Parse takes a message apart. It never fails: a header that is not
 // conventional leaves Type empty and is the description as a whole.
 func Parse(s string) Message {
