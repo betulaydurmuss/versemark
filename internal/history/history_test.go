@@ -1,6 +1,7 @@
 package history
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -30,6 +31,10 @@ func tell(t *testing.T, conf *config.Config, channel string, entries ...string) 
 	return Build(conf, log, tags, channel)
 }
 
+func undoing(n int) string {
+	return fmt.Sprintf("revert: it\n\nRefs: %s", repo.Hash{byte(n), 0xff}.Short())
+}
+
 func TestNext(t *testing.T) {
 	for _, x := range []struct {
 		name, channel, want, why string
@@ -42,6 +47,9 @@ func TestNext(t *testing.T) {
 		{"major", "", "v2.0.0", "2 commits break", []string{"feat: a", "-v1.0.0", "fix!: b", "docs: c\n\nBREAKING CHANGE: d"}},
 		{"before 1.0.0", "", "v0.3.0", "minor number", []string{"feat: a", "-v0.2.5", "fix!: b"}},
 		{"nothing", "", "", "nothing since v1.0.0", []string{"feat: a", "-v1.0.0", "docs: b", "Fix it"}},
+		{"taken back", "", "", "nothing since", []string{"feat: a", "-v1.0.0", "feat: b", undoing(2)}},
+		{"taken back twice", "", "v1.1.0", "adds", []string{"feat: a", "-v1.0.0", "feat: b", undoing(2), undoing(3)}},
+		{"taken back later", "", "v1.0.1", "mends", []string{"feat: a", "-v1.0.0", undoing(1)}},
 		{"other tags", "", "v1.0.1", "", []string{"feat: a", "-v1.0.0", "-nightly", "fix: b", "-1.5.0", "-v2"}},
 		{"channel", "beta", "v1.1.0-beta.1", "", []string{"feat: a", "-v1.0.0", "feat: b"}},
 		{"channel again", "beta", "v1.1.0-beta.3", "", []string{"feat: a", "-v1.0.0", "feat: b", "-v1.1.0-beta.1", "fix: c", "-v1.1.0-beta.2", "fix: d"}},

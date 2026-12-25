@@ -93,7 +93,9 @@ func Build(conf *config.Config, log []*repo.Commit, tags []repo.Tag, channel str
 			h.Unreleased = append(h.Unreleased, x)
 		}
 	}
+	undo(h.Unreleased)
 	for _, r := range rels {
+		undo(r.Changes)
 		r.Level = b.level(r.Changes)
 	}
 	h.Next = b.next(rels, h.Unreleased, tags, channel)
@@ -166,6 +168,25 @@ func (b *builder) change(c *repo.Commit) Change {
 		x.Level = t.Bump
 	}
 	return x
+}
+
+// undo pairs reverts with what they take back, from the newest on: a
+// revert that was itself taken back takes nothing back.
+func undo(cs []Change) {
+	for i := range cs {
+		r := &cs[i]
+		if r.Undone != "" {
+			continue
+		}
+		for _, h := range r.Message.Reverts {
+			for j := i + 1; j < len(cs); j++ {
+				if cs[j].Undone == "" && strings.HasPrefix(cs[j].Hash.String(), h) {
+					cs[j].Undone, r.Undone = r.Hash.Short(), cs[j].Hash.Short()
+					cs[j].Level, r.Level = semver.None, semver.None
+				}
+			}
+		}
+	}
 }
 
 func (b *builder) level(cs []Change) semver.Level {
