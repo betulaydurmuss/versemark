@@ -365,3 +365,23 @@ func (n *newest) Pop() any {
 	*n = old[:len(old)-1]
 	return x
 }
+
+// State is a text that changes when the head or any tag does.
+func (r *Repo) State() (string, error) {
+	head, branch, err := r.Head()
+	if err != nil {
+		return "", err
+	}
+	refs, err := r.refs()
+	if err != nil {
+		return "", err
+	}
+	out := []string{branch + " " + head.String()}
+	for name, h := range refs {
+		if strings.HasPrefix(name, "refs/tags/") {
+			out = append(out, name+" "+h.String())
+		}
+	}
+	slices.Sort(out[1:])
+	return strings.Join(out, "\n"), nil
+}

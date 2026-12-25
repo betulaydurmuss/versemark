@@ -169,6 +169,20 @@ func packName(t *testing.T, dir string) string {
 	return filepath.Base(names[0])
 }
 
+func TestState(t *testing.T) {
+	dir, c := sample(t)
+	r, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer r.Close()
+	before, _ := r.State()
+	(&Builder{dir: filepath.Join(dir, ".git")}).Tag("v2.0.0", c[4], "")
+	if after, err := r.State(); err != nil || after == before {
+		t.Error("a new tag went unnoticed", err)
+	}
+}
+
 func TestOpenRefuses(t *testing.T) {
 	if _, err := Open(filepath.Join(t.TempDir(), "gone")); err == nil {
 		t.Error("opened nothing")
