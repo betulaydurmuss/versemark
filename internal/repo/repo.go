@@ -120,6 +120,22 @@ func (r *Repo) config() string {
 	return string(b)
 }
 
+// Remote returns the address of origin, empty if there is none.
+func (r *Repo) Remote() string {
+	in := false
+	for _, l := range strings.Split(r.config(), "\n") {
+		l = strings.TrimSpace(l)
+		if strings.HasPrefix(l, "[") {
+			in = l == `[remote "origin"]`
+			continue
+		}
+		if k, v, ok := strings.Cut(l, "="); in && ok && strings.TrimSpace(k) == "url" {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
+
 // refs returns every ref below refs/tags/ and refs/heads/. Loose ones go
 // before packed ones.
 func (r *Repo) refs() (map[string]Hash, error) {

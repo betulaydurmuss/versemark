@@ -65,6 +65,9 @@ func check(t *testing.T, dir string, c []Hash) {
 	if err != nil || len(tags) != 3 || tags[1].Name != "v1.0.0" || tags[1].Commit != c[0] || tags[1].Date.IsZero() || !tags[2].Date.IsZero() {
 		t.Errorf("tags: %+v %v", tags, err)
 	}
+	if r.Remote() != "git@example.com:shop/tea.git" {
+		t.Errorf("remote: %s", r.Remote())
+	}
 }
 
 func TestLooseObjects(t *testing.T) {
