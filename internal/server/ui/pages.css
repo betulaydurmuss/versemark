@@ -1,0 +1,69 @@
+/* A verse: its number stands in the margin, right against the text. */
+.verse { display: grid; grid-template-columns: calc(var(--margin) - 1.1rem) 1fr; column-gap: 1.1rem; margin: 0; padding: 0.28rem 0; }
+.verse > .num { text-align: right; color: var(--soft); font-size: 0.82rem; font-variant-numeric: tabular-nums; line-height: 1.7rem; text-decoration: none; }
+.verse > div { min-width: 0; overflow-wrap: anywhere; }
+.verse .scope { font-style: italic; }
+.verse .scope::after { content: "\a0\2014\a0"; font-style: normal; color: var(--soft); }
+.verse .by { color: var(--soft); font-size: 0.85rem; }
+.verse.gone .said { text-decoration: line-through; color: var(--soft); }
+.verse.breaks > .num { color: var(--red); }
+.full { margin: 0.4rem 0 0.7rem; padding-left: 1rem; border-left: 1px solid var(--line); }
+.full pre { margin: 0 0 0.6rem; white-space: pre-wrap; line-height: 1.55; }
+.full p { margin: 0.2rem 0; font-size: 0.94rem; }
+
+/* The staircase. */
+.stairs { overflow-x: auto; margin: 1.8rem 0 0.4rem var(--margin); }
+.stairs svg { display: block; }
+.stairs .run { fill: none; stroke: var(--ink); stroke-width: 2; }
+.stairs .rise { stroke: var(--ink); stroke-width: 2; }
+.stairs .rise.breaks { stroke: var(--red); }
+.stairs .open { stroke-dasharray: 3 3; }
+.stairs text { font: 12px var(--serif); fill: var(--ink); }
+.stairs text.minor { fill: var(--soft); }
+.stairs a { cursor: pointer; }
+.stairs .hit { fill: transparent; }
+.stairs a:hover .hit, .stairs a:focus-visible .hit { fill: rgb(29 27 26 / 7%); }
+.stairs a:focus-visible { outline: none; }
+.caption { margin: 0 0 0 var(--margin); font-size: 0.85rem; color: var(--soft); }
+
+/* Releases: chapters with their facts in columns. */
+.chapter { display: grid; grid-template-columns: calc(var(--margin) - 1.1rem) 6rem 10rem 1fr; column-gap: 1.1rem; padding: 0.45rem 0; align-items: baseline; }
+.chapter .num { text-align: right; color: var(--soft); font-size: 0.82rem; }
+.chapter .date { color: var(--soft); font-size: 0.92rem; }
+.chapter a { font-size: 1.1rem; }
+
+/* The changelog as a file. */
+.file { margin: 0; font-family: var(--mono); font-size: 0.8rem; line-height: 1.6; }
+.file .stretch { display: grid; grid-template-columns: calc(var(--margin) - 1.1rem) 1fr; column-gap: 1.1rem; }
+.file .mark { text-align: right; font: italic 0.85rem/1.5 var(--serif); }
+.file .stretch + .stretch { margin-top: 1.28rem; }
+.file pre { margin: 0; font-size: inherit; white-space: pre-wrap; overflow-wrap: anywhere; min-width: 0; }
+.file .old pre { color: var(--soft); }
+
+/* Writing a message. */
+.sheet { margin-left: var(--margin); position: relative; }
+.sheet textarea { display: block; width: 100%; min-height: 13rem; resize: vertical; font-size: 0.9rem; line-height: 1.6; padding: 0.8rem 1rem; border: 1px solid var(--soft); border-radius: 0; color: inherit; background: #fff; }
+.finding { align-items: start; }
+.finding .num b { font-weight: 400; color: var(--red); }
+.finding .why { color: var(--soft); font-size: 0.92rem; }
+.better { font-family: var(--mono); font-size: 0.86rem; }
+
+.pair { display: grid; grid-template-columns: 5rem 1fr; gap: 0.1rem 0.8rem; margin: 0.4rem 0 0.8rem; font-size: 0.92rem; }
+.pair pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.7; font-size: 0.8rem; }
+.pair dt { color: var(--soft); font-style: italic; }
+.pair dd { margin: 0; }
+.facts { display: grid; grid-template-columns: 11rem 1fr; gap: 0.35rem 1.2rem; margin: 0 0 0 var(--margin); }
+.facts dt { color: var(--soft); }
+.facts dd { margin: 0; overflow-wrap: anywhere; }
+.text pre { background: var(--wash); padding: 0.8rem 1rem; overflow-x: auto; line-height: 1.6; }
+
+@media (max-width: 640px) {
+  .verse, .file .stretch { grid-template-columns: 1fr; }
+  .verse > .num, .chapter .num { text-align: left; line-height: 1.2; }
+  .file .mark { text-align: left; }
+  .chapter { grid-template-columns: 2rem 5rem 1fr; }
+  .chapter .what { grid-column: 2 / -1; }
+  .facts { grid-template-columns: 1fr; gap: 0; }
+  .facts dd { margin-bottom: 0.6rem; }
+}
+.flush { margin-left: 0; }

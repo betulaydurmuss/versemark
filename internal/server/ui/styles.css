@@ -1,0 +1,62 @@
+/* The page of a book of verse: one narrow column of serif text, numbers in
+   the margin and red ink only for what breaks and for the page you are on. */
+:root {
+  color-scheme: light;
+  --ink: #1d1b1a;
+  --soft: #6b6663;
+  --line: #d9d5d2;
+  --wash: #f6f4f2;
+  --red: #b3122a;
+  --margin: 5.5rem;
+  --serif: Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+  --mono: ui-monospace, Consolas, "Cascadia Mono", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+html { scrollbar-gutter: stable; }
+body { margin: 0; background: #fff; color: var(--ink); font: 17px/1.6 var(--serif); }
+.head, main, .foot, #notice { max-width: 54rem; margin: 0 auto; padding: 0 1.5rem; }
+a { color: inherit; text-decoration-color: var(--line); text-underline-offset: 0.2em; }
+a:hover { text-decoration-color: currentColor; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+main:focus { outline: none; }
+
+.head { display: flex; flex-wrap: wrap; gap: 0.2rem 1.5rem; align-items: baseline; padding-top: 1.6rem; }
+.head::after { content: ""; flex-basis: 100%; border-bottom: 1px solid var(--ink); }
+.book { font-style: italic; margin-right: auto; }
+.head nav { display: flex; flex-wrap: wrap; gap: 0 1.1rem; }
+.head nav a { text-decoration: none; font-size: 0.94rem; padding: 0.2rem 0; }
+.head nav a:hover { text-decoration: underline; }
+.head nav a[aria-current] { color: var(--red); }
+
+main { padding-top: 2.6rem; padding-bottom: 3rem; min-height: 70vh; }
+.foot { color: var(--soft); font-size: 0.85rem; padding-bottom: 2rem; }
+.foot::before { content: ""; display: block; width: 3rem; border-top: 1px solid var(--line); margin-bottom: 0.7rem; }
+#notice { color: var(--red); padding-top: 1rem; }
+
+h1 { font-size: 2.9rem; font-weight: 400; line-height: 1.1; margin: 0 0 0.6rem; letter-spacing: -0.01em; }
+h2 { font-size: 1.15rem; font-weight: 400; font-style: italic; margin: 2.2rem 0 0.5rem; }
+h1, h2, .lead, .bar, .text, .wide { margin-left: var(--margin); }
+.lead { margin-top: 0; max-width: 38rem; }
+.soft { color: var(--soft); }
+.red { color: var(--red); }
+code, pre, textarea { font-family: var(--mono); font-size: 0.82em; }
+code { overflow-wrap: anywhere; }
+
+button, select, input[type=search] { font: inherit; font-size: 0.94rem; color: inherit; background: #fff; border: 1px solid var(--soft); border-radius: 0; padding: 0.25rem 0.7rem; }
+button { cursor: pointer; }
+button:hover { background: var(--wash); }
+button.plain { border: 0; padding: 0; background: none; text-align: left; }
+button.plain:hover { text-decoration: underline; }
+.bar { display: flex; flex-wrap: wrap; gap: 0.6rem 1.2rem; align-items: center; margin-top: 1.2rem; margin-bottom: 1.2rem; }
+.field { display: inline-flex; gap: 0.5rem; align-items: center; font-size: 0.94rem; }
+input[type=search] { width: 16rem; max-width: 100%; }
+input[type=checkbox] { accent-color: var(--ink); width: 1rem; height: 1rem; margin: 0; }
+
+#tip { position: fixed; z-index: 5; max-width: 22rem; background: var(--ink); color: #fff; padding: 0.4rem 0.7rem; font-size: 0.86rem; line-height: 1.45; pointer-events: none; }
+
+@media (max-width: 640px) {
+  :root { --margin: 0rem; }
+  body { font-size: 16px; }
+  h1 { font-size: 2.2rem; }
+  .head, main, .foot, #notice { padding-left: 1rem; padding-right: 1rem; }
+}
