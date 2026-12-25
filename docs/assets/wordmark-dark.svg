@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="430" height="96" viewBox="0 0 430 96">
+  <path d="M8 80h20v-8h20V54h20V20h22" fill="none" stroke="#efeae6" stroke-width="4"/>
+  <path d="M68 56V18" fill="none" stroke="#f0566c" stroke-width="4"/>
+  <text x="112" y="54" font-family="Georgia, Palatino, serif" font-size="44" fill="#efeae6">versemark</text>
+  <text x="114" y="79" font-family="Georgia, Palatino, serif" font-size="15" font-style="italic" fill="#a8a29e">versions and notes, read from the history</text>
+</svg>
