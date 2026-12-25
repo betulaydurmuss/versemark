@@ -137,3 +137,19 @@ func Between(a, b Version) Level {
 	}
 	return Patch
 }
+
+// Channel names the pre-release channel and its counter: beta and 2 for
+// 1.0.0-beta.2.
+func (v Version) Channel() (string, uint64, bool) {
+	if len(v.Pre) != 2 || !digits(v.Pre[1]) {
+		return "", 0, false
+	}
+	n, err := strconv.ParseUint(v.Pre[1], 10, 64)
+	return v.Pre[0], n, err == nil
+}
+
+var channel = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9-]{0,30}$`)
+
+// ValidChannel tells whether pre-releases can be named like that. The empty
+// name stands for a normal release.
+func ValidChannel(s string) bool { return s == "" || channel.MatchString(s) }

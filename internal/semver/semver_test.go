@@ -61,6 +61,17 @@ func TestRaise(t *testing.T) {
 	}
 }
 
+func TestChannel(t *testing.T) {
+	if c, n, ok := parse(t, "1.0.0-beta.12").Channel(); c != "beta" || n != 12 || !ok {
+		t.Error(c, n, ok)
+	}
+	for _, s := range []string{"1.0.0", "1.0.0-beta", "1.0.0-beta.x", "1.0.0-a.1.2"} {
+		if _, _, ok := parse(t, s).Channel(); ok {
+			t.Errorf("%s has a channel", s)
+		}
+	}
+}
+
 func TestLevelText(t *testing.T) {
 	var l Level
 	if err := l.UnmarshalText([]byte("minor")); err != nil || l != Minor {
@@ -68,5 +79,13 @@ func TestLevelText(t *testing.T) {
 	}
 	if l.UnmarshalText([]byte("big")) == nil {
 		t.Error("read a level that is none")
+	}
+}
+
+func TestValidChannel(t *testing.T) {
+	for s, want := range map[string]bool{"": true, "beta": true, "rc": true, "a.b": false, "1": false, "x y": false, "-a": false} {
+		if ValidChannel(s) != want {
+			t.Errorf("%q", s)
+		}
 	}
 }
