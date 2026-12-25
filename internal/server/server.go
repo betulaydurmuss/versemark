@@ -65,6 +65,7 @@ func New(opt Options) *Server {
 	s.mux.Handle("GET /api/release", s.guard(s.release))
 	s.mux.Handle("GET /api/next", s.guard(s.next))
 	s.mux.Handle("GET /api/commits", s.guard(s.commits))
+	s.mux.Handle("GET /api/changelog", s.guard(s.changelog))
 	s.mux.Handle("GET /api/rules", s.guard(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, lint.Rules)
 	}))

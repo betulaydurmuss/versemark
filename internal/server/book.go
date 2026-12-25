@@ -164,3 +164,18 @@ func (s *Server) commits(w http.ResponseWriter, r *http.Request) {
 		Commits []verse `json:"commits"`
 	}{found, page})
 }
+
+func (s *Server) changelog(w http.ResponseWriter, r *http.Request) {
+	p := s.now()
+	next := time.Time{}
+	if r.URL.Query().Get("next") == "1" {
+		next = time.Now()
+	}
+	text, added := changelog.Merge(p.Changelog, p.Conf, p.Links(), p.Releases(p.History, next))
+	writeJSON(w, http.StatusOK, struct {
+		File  string   `json:"file"`
+		There bool     `json:"there"`
+		Text  string   `json:"text"`
+		Added []string `json:"added"`
+	}{p.Conf.Changelog, p.Changelog != "", text, added})
+}

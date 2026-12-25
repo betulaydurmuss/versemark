@@ -63,6 +63,8 @@ func TestAnswers(t *testing.T) {
 		{"GET", "/api/commits?type=none", "", 200, []string{`"found":1`, "Fix typo"}},
 		{"GET", "/api/commits?remarks=1", "", 200, []string{"breaking-lost", "full-stop"}},
 		{"GET", "/api/commits?from=x", "", 400, []string{"number"}},
+		{"GET", "/api/changelog", "", 200, []string{`"there":false`, `"added":["v0.1.0"`}},
+		{"GET", "/api/changelog?next=1", "", 200, []string{`"v2.0.0"]`}},
 		{"GET", "/api/rules", "", 200, []string{"no-type"}},
 		{"DELETE", "/api/rules", "", 405, nil},
 	} {
