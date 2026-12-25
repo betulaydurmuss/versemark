@@ -30,6 +30,14 @@ type Change struct {
 	Undone string `json:"undone,omitempty"`
 }
 
+// Verdicts on the number of a release.
+const (
+	Fits     = "fits"
+	TooSmall = "too small"
+	TooLarge = "too large"
+	Gap      = "gap" // numbers were skipped
+)
+
 // Release is a version with its changes, newest first.
 type Release struct {
 	Tag     string         `json:"tag"`
@@ -94,9 +102,10 @@ func Build(conf *config.Config, log []*repo.Commit, tags []repo.Tag, channel str
 		}
 	}
 	undo(h.Unreleased)
-	for _, r := range rels {
+	for i, r := range rels {
 		undo(r.Changes)
 		r.Level = b.level(r.Changes)
+		b.judge(rels, i)
 	}
 	h.Next = b.next(rels, h.Unreleased, tags, channel)
 	slices.Reverse(rels)
@@ -206,6 +215,40 @@ func (b *builder) raise(v semver.Version, l semver.Level) semver.Version {
 }
 
 func stable(r *Release) bool { return len(r.Version.Pre) == 0 }
+
+func (b *builder) judge(rels []*Release, i int) {
+	r := rels[i]
+	if i > 0 {
+		r.Previous = rels[i-1].Tag
+	}
+	if !stable(r) {
+		return
+	}
+	j := i - 1
+	level := r.Level
+	for j >= 0 && !stable(rels[j]) {
+		j--
+	}
+	if j < 0 {
+		return
+	}
+	last := rels[j].Version
+	want := b.raise(last, level)
+	r.Expected = b.conf.Prefix + want.String()
+	took := semver.Between(last, r.Version)
+	switch {
+	case took < semver.Between(last, want):
+		r.Verdict = TooSmall
+	case last.Major == 0 && semver.Compare(r.Version, semver.Version{Major: 1}) == 0:
+		r.Verdict = Fits // leaving 0.x is a decision, not a change
+	case took > semver.Between(last, want) && level != semver.None:
+		r.Verdict = TooLarge
+	case semver.Compare(r.Version, last.Raise(took)) != 0:
+		r.Verdict = Gap
+	default:
+		r.Verdict = Fits
+	}
+}
 
 func (b *builder) next(rels []*Release, fresh []Change, tags []repo.Tag, channel string) Next {
 	n := Next{Level: b.level(fresh)}

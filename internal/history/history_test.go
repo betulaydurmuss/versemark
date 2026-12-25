@@ -68,3 +68,40 @@ func TestNext(t *testing.T) {
 		}
 	}
 }
+
+func TestReleases(t *testing.T) {
+	h := tell(t, config.Default(), "", "feat: a", "-v0.9.0", "feat!: b", "-v1.0.0", "feat: c", "-v1.0.1", "fix: d", "-v1.1.0-rc.1", "feat: e", "-v1.1.0",
+		"fix: f", "-v1.2.0", "fix: g", "-v1.2.4", "chore: h", "-v1.2.5", "-v1.2.6")
+	var got []string
+	for _, r := range h.Releases {
+		got = append(got, fmt.Sprintf("%s %d %s", r.Tag, len(r.Changes), r.Verdict))
+	}
+	want := "v1.2.6 1 gap, v1.2.4 1 gap, v1.2.0 1 too large, v1.1.0 2 fits, v1.0.1 1 too small, v1.0.0 1 fits, v0.9.0 1 "
+	if s := strings.Join(got, ", "); s != want {
+		t.Errorf("\n got %s\nwant %s", s, want)
+	}
+	if r := h.Find("1.0.1"); r == nil || r.Expected != "v1.1.0" || r.Previous != "v1.0.0" || h.Find("v9") != nil {
+		t.Errorf("%+v", r)
+	}
+}
+
+// A mended line of old releases that is merged later keeps its commits.
+func TestBranches(t *testing.T) {
+	c := func(n byte, msg string, parents ...byte) *repo.Commit {
+		x := &repo.Commit{Hash: repo.Hash{n}, Message: msg}
+		for _, p := range parents {
+			x.Parents = append(x.Parents, repo.Hash{p})
+		}
+		return x
+	}
+	log := []*repo.Commit{c(5, "Merge branch old!: x", 4, 3), c(4, "feat: new", 1), c(3, "fix: old", 1), c(1, "feat: start")}
+	tags := []repo.Tag{{Name: "v1.0.0", Commit: repo.Hash{1}}, {Name: "v1.0.1", Commit: repo.Hash{3}}, {Name: "v1.1.0", Commit: repo.Hash{5}}, {Name: "v1.1.1", Commit: repo.Hash{9}}}
+	h := Build(config.Default(), log, tags, "")
+	if r := h.Find("v1.1.0"); len(r.Changes) != 2 || !r.Changes[0].Merge || r.Verdict != Fits || len(h.Find("v1.0.1").Changes) != 1 {
+		t.Errorf("%+v", r)
+	}
+	log = append([]*repo.Commit{c(6, "fix: more", 5)}, log...)
+	if n := Build(config.Default(), log, tags, "").Next; n.Tag != "v1.1.1" || !n.Taken {
+		t.Errorf("%+v", n)
+	}
+}
