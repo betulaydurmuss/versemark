@@ -2,6 +2,7 @@ package lint
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/betulaydurmuss/versemark/internal/config"
@@ -55,5 +56,24 @@ func TestSuggestions(t *testing.T) {
 				t.Errorf("%q does not pass itself: %+v", want, again.Problems)
 			}
 		}
+	}
+}
+
+func TestPlaces(t *testing.T) {
+	r := Check(conf(), "fix(menü): Closed ş.\nx\n\nbreaking changes: y")
+	var got []string
+	for _, p := range r.Problems {
+		got = append(got, p.Code+string(rune('0'+p.Line)))
+		line := []rune(strings.Split("fix(menü): Closed ş.\nx\n\nbreaking changes: y", "\n")[p.Line-1])
+		if p.Code == "full-stop" && string(line[p.From-1:p.To-1]) != "." || p.Code == "unknown-scope" && string(line[p.From-1:p.To-1]) != "menü" ||
+			p.Code == "capital" && line[p.From-1] != 'C' {
+			t.Errorf("%+v", p)
+		}
+	}
+	if s := strings.Join(got, " "); s != "unknown-scope1 capital1 past-tense1 full-stop1 no-blank-line2 breaking-lost4" || !r.Bad() {
+		t.Errorf("%s", s)
+	}
+	if r := Check(conf(), "fix: close the lid."); r.Bad() {
+		t.Error("a full stop is not bad")
 	}
 }

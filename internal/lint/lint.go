@@ -13,6 +13,8 @@ import (
 	"github.com/betulaydurmuss/versemark/internal/message"
 )
 
+const maxBodyLine = 100
+
 // Problem is something a rule found. Lines and columns count from 1, and
 // columns count letters; To is the column after the last one.
 type Problem struct {
@@ -39,9 +41,11 @@ func (r *Result) Bad() bool {
 }
 
 var (
-	loose    = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9_-]*)(\([^()]*\))?(!)?:(\s*)(.*)$`)
-	leftOver = regexp.MustCompile(`^(fixup|squash|amend)! `)
-	merge    = regexp.MustCompile(`^(Merge (branch|pull request|remote-tracking branch|tag|commit) |Merge [0-9a-f]{7,40})`)
+	loose     = regexp.MustCompile(`^([A-Za-z][A-Za-z0-9_-]*)(\([^()]*\))?(!)?:(\s*)(.*)$`)
+	leftOver  = regexp.MustCompile(`^(fixup|squash|amend)! `)
+	lostBreak = regexp.MustCompile(`(?i)^\W*breaking[ _-]?changes?\b`)
+	written   = regexp.MustCompile(`^BREAKING[ -]CHANGE: `)
+	merge     = regexp.MustCompile(`^(Merge (branch|pull request|remote-tracking branch|tag|commit) |Merge [0-9a-f]{7,40})`)
 )
 
 // vague are descriptions that fit any commit.
@@ -81,6 +85,7 @@ func Check(conf *config.Config, text string) *Result {
 	r := &Result{Message: message.Parse(text)}
 	if !merge.MatchString(text) {
 		r.Suggestion = c.header(r.Message)
+		c.body(r.Message)
 	}
 	slices.SortStableFunc(c.out, func(a, b Problem) int { return cmp.Or(a.Line-b.Line, a.From-b.From) })
 	r.Problems = c.out
@@ -205,4 +210,24 @@ func (c *checker) guess(h string) string {
 		return kind + ": " + d
 	}
 	return ""
+}
+
+func (c *checker) body(m message.Message) {
+	if len(c.lines) > 1 && strings.TrimSpace(c.lines[1]) != "" {
+		c.add("no-blank-line", 2, 1, width(c.lines[1])+1, "leave a line empty after the first")
+	}
+	for i, l := range c.lines[1:] {
+		if x := lostBreak.FindString(l); x != "" && !written.MatchString(l) {
+			c.add("breaking-lost", i+2, 1, width(x)+1, "write it as BREAKING CHANGE: and what changed")
+		}
+		if n := width(l); n > maxBodyLine && strings.Contains(strings.TrimSpace(l), " ") && !strings.Contains(l, "://") {
+			c.add("body-long", i+2, maxBodyLine+1, n+1, "%d letters; break lines before %d", n, maxBodyLine)
+		}
+	}
+	if m.Type == "revert" && len(m.Reverts) == 0 {
+		c.add("revert-blind", 1, 1, width(c.lines[0])+1, "add a line such as Refs: 676104e with the hash of the commit")
+	}
+	if m.Breaking && len(m.Notes) == 0 {
+		c.add("breaking-silent", 1, 1, width(c.lines[0])+1, "say in a BREAKING CHANGE footer what others have to do")
+	}
 }
