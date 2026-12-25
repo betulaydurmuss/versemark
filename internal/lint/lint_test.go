@@ -77,3 +77,16 @@ func TestPlaces(t *testing.T) {
 		t.Error("a full stop is not bad")
 	}
 }
+
+func FuzzCheck(f *testing.F) {
+	for _, r := range Rules {
+		f.Add(r.Bad)
+	}
+	f.Fuzz(func(t *testing.T, s string) {
+		for _, p := range Check(conf(), s).Problems {
+			if p.Line < 1 || p.From < 1 || p.To <= p.From {
+				t.Errorf("%q: %+v", s, p)
+			}
+		}
+	})
+}
