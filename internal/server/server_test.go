@@ -1,6 +1,8 @@
 package server
 
 import (
+	"encoding/json"
+	"errors"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -57,6 +59,10 @@ func TestAnswers(t *testing.T) {
 		{"GET", "/api/next", "", 200, []string{`"tag":"v2.0.0"`, `"chapter":10`, "order numbers start at 1"}},
 		{"GET", "/api/next?pre=beta", "", 200, []string{`"tag":"v2.0.0-beta.1"`}},
 		{"GET", "/api/next?pre=a.b", "", 400, []string{"channel"}},
+		{"GET", "/api/commits?q=KETTLE&type=fix", "", 200, []string{`"found":3`}},
+		{"GET", "/api/commits?type=none", "", 200, []string{`"found":1`, "Fix typo"}},
+		{"GET", "/api/commits?remarks=1", "", 200, []string{"breaking-lost", "full-stop"}},
+		{"GET", "/api/commits?from=x", "", 400, []string{"number"}},
 		{"GET", "/api/rules", "", 200, []string{"no-type"}},
 		{"DELETE", "/api/rules", "", 405, nil},
 	} {
@@ -69,6 +75,19 @@ func TestAnswers(t *testing.T) {
 				t.Errorf("%s %s: no %s in %.900s", x.method, x.path, w, body)
 			}
 		}
+	}
+}
+
+func TestPages(t *testing.T) {
+	s := newServer(t, nil)
+	all, rest := struct{ Commits []verse }{}, struct{ Commits []verse }{}
+	_, a := ask(t, s, "GET", "/api/commits", "")
+	_, b := ask(t, s, "GET", "/api/commits?from=5", "")
+	if err := errors.Join(json.Unmarshal([]byte(a), &all), json.Unmarshal([]byte(b), &rest)); err != nil {
+		t.Fatal(err)
+	}
+	if len(all.Commits)-len(rest.Commits) != 5 || all.Commits[5].Hash != rest.Commits[0].Hash {
+		t.Errorf("%d and %d", len(all.Commits), len(rest.Commits))
 	}
 }
 

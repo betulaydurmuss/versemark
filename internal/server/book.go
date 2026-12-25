@@ -2,6 +2,8 @@ package server
 
 import (
 	"net/http"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/betulaydurmuss/versemark/internal/changelog"
@@ -117,4 +119,48 @@ func (s *Server) next(w http.ResponseWriter, r *http.Request) {
 		out.Notes = changelog.Notes(p.Conf, p.Links(), up)
 	}
 	writeJSON(w, http.StatusOK, out)
+}
+
+const pageSize = 100
+
+// commits searches through all chapters, newest first.
+func (s *Server) commits(w http.ResponseWriter, r *http.Request) {
+	p, q := s.now(), r.URL.Query()
+	from, err := strconv.Atoi(q.Get("from"))
+	if q.Get("from") != "" && (err != nil || from < 0) {
+		writeError(w, http.StatusBadRequest, "from is a number")
+		return
+	}
+	text, kind, remarks := strings.ToLower(strings.TrimSpace(q.Get("q"))), q.Get("type"), q.Get("remarks") == "1"
+	page, found := []verse{}, 0
+	for i := -1; i < len(p.History.Releases); i++ {
+		cs := p.History.Unreleased
+		tag, number := "", len(p.History.Releases)+1
+		if i >= 0 {
+			cs, tag, number = p.History.Releases[i].Changes, p.History.Releases[i].Tag, len(p.History.Releases)-i
+		}
+		for k, c := range cs {
+			if kind != "" && c.Message.Type != kind && (kind != "none" || c.Message.Type != "" || c.Merge) ||
+				text != "" && !strings.Contains(strings.ToLower(c.Text+"\n"+c.Author+"\n"+c.Hash.String()), text) {
+				continue
+			}
+			var res *lint.Result
+			if remarks {
+				if res = p.Check(c); len(res.Problems) == 0 {
+					continue
+				}
+			}
+			if found++; found <= from || len(page) == pageSize {
+				continue
+			}
+			if res == nil {
+				res = p.Check(c)
+			}
+			page = append(page, verse{Change: c, Chapter: number, Verse: len(cs) - k, Tag: tag, Problems: res.Problems, Better: res.Suggestion})
+		}
+	}
+	writeJSON(w, http.StatusOK, struct {
+		Found   int     `json:"found"`
+		Commits []verse `json:"commits"`
+	}{found, page})
 }
