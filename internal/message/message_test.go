@@ -40,3 +40,15 @@ func TestClean(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+func FuzzParse(f *testing.F) {
+	for _, s := range []string{"feat(a)!: b\n\nc\n\nD: e", "BREAKING CHANGE: x", "a\n\n\n\nRefs #1"} {
+		f.Add(s)
+	}
+	f.Fuzz(func(t *testing.T, s string) {
+		m := Parse(s)
+		if m.Type != "" && m.Type != strings.ToLower(m.Type) || strings.Contains(m.Header, "\n") {
+			t.Errorf("%q: %+v", s, m)
+		}
+	})
+}
