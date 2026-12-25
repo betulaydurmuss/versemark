@@ -3,6 +3,7 @@ package server
 import (
 	"encoding/json"
 	"errors"
+	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
@@ -66,6 +67,10 @@ func TestAnswers(t *testing.T) {
 		{"GET", "/api/changelog", "", 200, []string{`"there":false`, `"added":["v0.1.0"`}},
 		{"GET", "/api/changelog?next=1", "", 200, []string{`"v2.0.0"]`}},
 		{"GET", "/api/rules", "", 200, []string{"no-type"}},
+		{"POST", "/api/message", `{"text": "fixed: it"}`, 200, []string{"unknown-type", `"level":"none"`, `"after":`}},
+		{"POST", "/api/message", `{"text": ""}`, 200, []string{"no-type"}},
+		{"POST", "/api/message", `x`, 400, []string{"send"}},
+		{"POST", "/api/message", `{"text": "` + strings.Repeat("x", maxMessage) + `"}`, 400, []string{"64 KiB"}},
 		{"DELETE", "/api/rules", "", 405, nil},
 	} {
 		code, body := ask(t, s, x.method, x.path, x.body)
@@ -114,5 +119,8 @@ func TestGuard(t *testing.T) {
 		if code, body := ask(t, x.s, "GET", x.path, "", x.head...); code != x.want {
 			t.Errorf("%s %v: %d %s", x.path, x.head, code, body)
 		}
+	}
+	if code, _ := ask(t, open, "POST", "/api/message", `{"text": "x"}`, "Origin", "https://example.com"); code != http.StatusForbidden {
+		t.Errorf("a foreign page got %d", code)
 	}
 }

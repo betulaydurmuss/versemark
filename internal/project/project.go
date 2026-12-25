@@ -202,3 +202,12 @@ func (l *Live) Subscribe() (<-chan struct{}, func()) {
 		delete(l.subs, c)
 	}
 }
+
+// With is the history as if one more commit had been made.
+func (s *Snapshot) With(text string) *history.History {
+	c := &repo.Commit{Message: text, Date: time.Now()}
+	if len(s.log) > 0 {
+		c.Parents = []repo.Hash{s.log[0].Hash}
+	}
+	return history.Build(s.Conf, append([]*repo.Commit{c}, s.log...), s.tags, "")
+}

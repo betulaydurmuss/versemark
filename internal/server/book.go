@@ -1,6 +1,7 @@
 package server
 
 import (
+	"encoding/json"
 	"net/http"
 	"strconv"
 	"strings"
@@ -178,4 +179,25 @@ func (s *Server) changelog(w http.ResponseWriter, r *http.Request) {
 		Text  string   `json:"text"`
 		Added []string `json:"added"`
 	}{p.Conf.Changelog, p.Changelog != "", text, added})
+}
+
+const maxMessage = 64 << 10
+
+// message checks a message and tells what it would do to the version.
+func (s *Server) message(w http.ResponseWriter, r *http.Request) {
+	var in struct {
+		Text string `json:"text"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxMessage)).Decode(&in); err != nil {
+		writeError(w, http.StatusBadRequest, "send {\"text\": \"...\"} of at most 64 KiB")
+		return
+	}
+	p := s.now()
+	h := p.With(in.Text)
+	writeJSON(w, http.StatusOK, struct {
+		*lint.Result
+		Level  semver.Level `json:"level"`
+		Before history.Next `json:"before"`
+		After  history.Next `json:"after"`
+	}{lint.Check(p.Conf, in.Text), h.Unreleased[0].Level, p.History.Next, h.Next})
 }
