@@ -1,0 +1,19 @@
+# Shows the repository in REPO read-only. The container listens on all of its
+# own interfaces, but the panel is published on the loopback interface of the
+# host only.
+services:
+  versemark:
+    build:
+      context: ..
+    image: versemark:local
+    command: ["serve", "-addr", "0.0.0.0:8774", "-listen-any", "/repo"]
+    environment:
+      VERSEMARK_TOKEN: ${VERSEMARK_TOKEN:?set a token}
+    volumes:
+      - ${REPO:?name a repository}:/repo:ro
+    ports:
+      - "127.0.0.1:8774:8774"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
