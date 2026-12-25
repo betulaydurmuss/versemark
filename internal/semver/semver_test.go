@@ -1,6 +1,7 @@
 package semver
 
 import (
+	"slices"
 	"testing"
 )
 
@@ -42,6 +43,21 @@ func TestCompare(t *testing.T) {
 	}
 	if Compare(parse(t, "1.0.0+a"), parse(t, "1.0.0+b")) != 0 {
 		t.Error("build metadata counts")
+	}
+}
+
+func TestRaise(t *testing.T) {
+	v := parse(t, "1.2.3")
+	var got []string
+	for _, l := range []Level{None, Patch, Minor, Major} {
+		n := v.Raise(l)
+		got = append(got, n.String())
+		if Between(v, n) != l {
+			t.Errorf("between %v and %v: %v", v, n, Between(v, n))
+		}
+	}
+	if !slices.Equal(got, []string{"1.2.3", "1.2.4", "1.3.0", "2.0.0"}) {
+		t.Errorf("%v", got)
 	}
 }
 

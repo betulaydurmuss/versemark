@@ -110,3 +110,30 @@ func identifier(a, b string) int {
 }
 
 func digits(s string) bool { return strings.Trim(s, "0123456789") == "" }
+
+// Raise returns the release that follows v. A pre-release counts as a step
+// on the way to its core.
+func (v Version) Raise(l Level) Version {
+	switch l {
+	case Major:
+		return Version{Major: v.Major + 1}
+	case Minor:
+		return Version{Major: v.Major, Minor: v.Minor + 1}
+	case Patch:
+		return Version{Major: v.Major, Minor: v.Minor, Patch: v.Patch + 1}
+	}
+	return v
+}
+
+// Between tells which part was raised from a to b.
+func Between(a, b Version) Level {
+	switch {
+	case Compare(a.Core(), b.Core()) >= 0:
+		return None
+	case a.Major != b.Major:
+		return Major
+	case a.Minor != b.Minor:
+		return Minor
+	}
+	return Patch
+}
