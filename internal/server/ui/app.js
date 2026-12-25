@@ -4,12 +4,22 @@ import { el, show } from "./dom.js";
 import { get, listen } from "./api.js";
 import { nextPage } from "./next.js";
 import { releasesPage } from "./releases.js";
+import { commitsPage } from "./commits.js";
+import { changelogPage } from "./changelog.js";
+import { messagePage } from "./message.js";
+import { rulesPage } from "./rules.js";
+import { aboutPage } from "./about.js";
 
 export const book = { state: {}, config: { types: [] }, version: "" };
 
 const pages = [
   ["next", "Next", nextPage],
   ["releases", "Releases", releasesPage],
+  ["commits", "Commits", commitsPage],
+  ["changelog", "Changelog", changelogPage],
+  ["message", "Message", messagePage],
+  ["rules", "Rules", rulesPage],
+  ["about", "About", aboutPage],
 ];
 
 const $ = (id) => document.getElementById(id);
