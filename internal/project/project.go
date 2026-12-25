@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/betulaydurmuss/versemark/internal/changelog"
@@ -119,4 +120,85 @@ func state(r *repo.Repo) (string, error) {
 		}
 	}
 	return s, nil
+}
+
+// Live is a repository that is watched.
+type Live struct {
+	mu    sync.Mutex
+	limit int
+	now   *Snapshot
+	err   string // of the last try to read it again
+	tried string // state of that try
+	count int
+	subs  map[chan struct{}]bool
+}
+
+// Watch reads a repository to be watched.
+func Watch(dir string, limit int) (*Live, error) {
+	s, err := Read(dir, limit)
+	if err != nil {
+		return nil, err
+	}
+	return &Live{limit: limit, now: s, count: 1, subs: map[chan struct{}]bool{}}, nil
+}
+
+// Now returns the last snapshot, how often it was read and what went wrong
+// since.
+func (l *Live) Now() (*Snapshot, int, string) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.now, l.count, l.err
+}
+
+// Refresh looks whether the repository changed and reads it again. When
+// that fails the last snapshot stays.
+func (l *Live) Refresh() {
+	l.mu.Lock()
+	dir, last, tried, failed := l.now.Dir, l.now.state, l.tried, l.err
+	l.mu.Unlock()
+	at := ""
+	r, err := repo.Open(dir)
+	if err == nil {
+		at, err = state(r)
+		r.Close()
+	}
+	if err == nil && (at == last && failed == "" || at == tried && failed != "") {
+		return
+	}
+	var next *Snapshot
+	if err == nil {
+		next, err = Read(dir, l.limit)
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.tried = at
+	if err != nil {
+		if l.err == err.Error() {
+			return
+		}
+		l.err = err.Error()
+	} else {
+		l.now, l.err = next, ""
+	}
+	l.count++
+	for c := range l.subs {
+		select {
+		case c <- struct{}{}:
+		default:
+		}
+	}
+}
+
+// Subscribe returns a channel that gets a value after changes, and a
+// function that ends that.
+func (l *Live) Subscribe() (<-chan struct{}, func()) {
+	c := make(chan struct{}, 1)
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.subs[c] = true
+	return c, func() {
+		l.mu.Lock()
+		defer l.mu.Unlock()
+		delete(l.subs, c)
+	}
 }
