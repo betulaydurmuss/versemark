@@ -70,6 +70,7 @@ func New(opt Options) *Server {
 	s.mux.Handle("GET /api/rules", s.guard(func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, lint.Rules)
 	}))
+	s.mux.Handle("GET /api/stream", s.guard(s.stream))
 	s.mux.Handle("GET /", uiHandler())
 	return s
 }
