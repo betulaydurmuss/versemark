@@ -168,3 +168,21 @@ func packName(t *testing.T, dir string) string {
 	}
 	return filepath.Base(names[0])
 }
+
+func TestOpenRefuses(t *testing.T) {
+	if _, err := Open(filepath.Join(t.TempDir(), "gone")); err == nil {
+		t.Error("opened nothing")
+	}
+	dir, _ := sample(t)
+	for _, conf := range []string{"[extensions]\n\tobjectFormat = sha256\n", "[extensions]\n\trefStorage = reftable\n"} {
+		if err := os.WriteFile(filepath.Join(dir, ".git", "config"), []byte(conf), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := Open(dir); err == nil || !strings.Contains(err.Error(), "not supported") {
+			t.Errorf("%q: %v", conf, err)
+		}
+	}
+	if _, err := Create(dir); err == nil {
+		t.Error("made a repository over another")
+	}
+}

@@ -94,6 +94,13 @@ func open(dir, git string) (*Repo, error) {
 			r.common = filepath.Join(git, r.common)
 		}
 	}
+	conf := strings.ToLower(r.config())
+	if strings.Contains(conf, "refstorage = reftable") {
+		return nil, errors.New("this repository keeps its refs in a reftable, which is not supported yet")
+	}
+	if strings.Contains(conf, "objectformat = sha256") {
+		return nil, errors.New("this repository uses SHA-256, which is not supported yet")
+	}
 	if b, err := os.ReadFile(filepath.Join(r.common, "shallow")); err == nil { //nolint:gosec // part of the repository
 		for _, l := range strings.Fields(string(b)) {
 			if h, err := ParseHash(l); err == nil {
